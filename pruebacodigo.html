@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <title>Sistema Parcelario - Matatlán</title>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;600;800&family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+    
+    <style>
+        /* --- ESTILOS BASE --- */
+        :root {
+            --primary: #28a745; --primary-dark: #1e7e34;
+            --accent: #2c3e50; --dark-bg: #1a1a1a;
+            --glass: rgba(20, 20, 20, 0.85); --glass-border: rgba(255, 255, 255, 0.1);
+        }
+        body, html { margin: 0; padding: 0; font-family: 'Roboto', sans-serif; background-color: #f4f6f9; height: 100%; overflow: hidden; }
+
+        /* --- LANDING PAGE --- */
+        #landing-page {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.8)), url('https://cmsphoto.ww-cdn.com/superstatic/3217748/art/grande/66968759-47547519.jpg?v=1662355968&force_webp=1');
+            background-size: cover; background-position: center;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            z-index: 20000; color: white; text-align: center; padding: 20px;
+        }
+        .fade-up { animation: fadeUp 1s ease-out forwards; opacity: 0; transform: translateY(20px); }
+        .delay-1 { animation-delay: 0.2s; } .delay-2 { animation-delay: 0.4s; }
+        @keyframes fadeUp { to { opacity: 1; transform: translateY(0); } }
+
+        .hero-title { font-family: 'Montserrat', sans-serif; font-size: 4.5rem; font-weight: 800; margin: 0; text-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+        .hero-subtitle { font-size: 1.3rem; font-weight: 300; margin: 20px 0 50px 0; color: #ddd; max-width: 700px; }
+        .btn-enter {
+            padding: 18px 50px; font-size: 1.2rem; font-weight: bold; color: white;
+            background: linear-gradient(135deg, #28a745 0%, #155724 100%);
+            border: none; border-radius: 50px; cursor: pointer;
+            box-shadow: 0 10px 25px rgba(40, 167, 69, 0.4); transition: 0.3s; letter-spacing: 1px;
+        }
+        .btn-enter:hover { transform: scale(1.05); }
+        .landing-footer { position: absolute; bottom: 20px; width: 100%; text-align: center; font-size: 0.8rem; color: rgba(255, 255, 255, 0.5); }
+
+        /* --- DASHBOARD --- */
+        #intro-screen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: #1a1a1a; display: none; flex-direction: column; align-items: center; justify-content: center;
+            z-index: 19000; color: white; padding: 40px;
+        }
+        .info-container { max-width: 900px; width: 90%; text-align: center; position: relative; }
+        .info-title { font-size: 2.5rem; color: var(--primary); margin-bottom: 10px; font-weight: 700; font-family: 'Montserrat', sans-serif; }
+        .info-text { font-size: 1.1rem; color: #bbb; margin-bottom: 40px; }
+        .stats-grid { display: flex; gap: 20px; justify-content: center; margin-bottom: 40px; flex-wrap: wrap; }
+        .stat-card {
+            background: rgba(255, 255, 255, 0.05); border: 1px solid var(--glass-border);
+            padding: 20px; border-radius: 15px; width: 180px; text-align: center;
+            transition: 0.3s; backdrop-filter: blur(5px);
+        }
+        .stat-card:hover { transform: translateY(-5px); background: rgba(255, 255, 255, 0.08); border-color: var(--primary); }
+        .stat-number { font-size: 2.5rem; font-weight: 800; color: white; display: block; margin-bottom: 5px; }
+        .stat-label { font-size: 0.9rem; color: #aaa; text-transform: uppercase; letter-spacing: 1px; }
+        .stat-icon { font-size: 1.5rem; color: var(--primary); margin-bottom: 10px; display: block; }
+        .btn-go-map { padding: 18px 60px; font-size: 1.3rem; background: var(--primary); color: white; border: none; border-radius: 50px; cursor: pointer; font-weight: bold; transition: 0.3s; box-shadow: 0 0 20px rgba(40, 167, 69, 0.4); }
+        .btn-go-map:hover { transform: scale(1.05); }
+        
+        /* BOTON SALIR (AJUSTADO A LA IZQUIERDA) */
+        .btn-dashboard-logout {
+            position: absolute; top: 30px; right: 70px; /* Mas margen para que no se oculte */
+            padding: 12px 25px; background: #dc3545; color: white; border: 2px solid rgba(255,255,255,0.2); 
+            border-radius: 50px; font-weight: 800; cursor: pointer; display: flex; align-items: center; gap: 8px;
+            box-shadow: 0 5px 15px rgba(220, 53, 69, 0.4); transition: 0.3s; z-index: 20000;
+        }
+        .btn-dashboard-logout:hover { transform: scale(1.05); box-shadow: 0 8px 20px rgba(220, 53, 69, 0.6); background: #c82333; }
+
+        /* --- LOGIN --- */
+        #login-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); backdrop-filter: blur(8px); display: none; justify-content: center; align-items: center; z-index: 20001; }
+        .login-card { background: #1a1a1a; border: 1px solid #333; padding: 40px; border-radius: 20px; width: 350px; text-align: center; box-shadow: 0 20px 60px rgba(0,0,0,0.5); color: white; animation: popIn 0.3s ease-out; }
+        @keyframes popIn { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+        .login-card h2 { color: white; font-family: 'Montserrat', sans-serif; margin-bottom: 30px; }
+        .password-container { position: relative; width: 100%; margin: 8px 0; }
+        .toggle-password { position: absolute; right: 15px; top: 50%; transform: translateY(-50%); color: #888; cursor: pointer; font-size: 1.1rem; }
+        .login-card input { width: 100%; padding: 14px; margin: 8px 0; background: #2d2d2d; border: 2px solid transparent; border-radius: 10px; color: white; font-size: 14px; box-sizing: border-box; }
+        .password-container input { margin: 0; padding-right: 40px; }
+        .login-card input:focus { border-color: var(--primary); outline: none; background: #333; }
+        .btn-login-action { width: 100%; margin-top: 20px; padding: 14px; font-size: 16px; font-weight: bold; border-radius: 10px; background: var(--primary); color:white; border:none; cursor:pointer; }
+        .login-link { display:block; margin-top:20px; font-size:13px; color:#888; text-decoration: none; }
+
+        /* --- APP PRINCIPAL --- */
+        .app-container { display: none; flex-direction: column; height: 100vh; } 
+        .header { height: 65px; background: #1a1a1a; display: flex; align-items: center; justify-content: space-between; padding: 0 25px; color: white; z-index: 1000; }
+        .logo { font-size: 20px; font-weight: 700; color: white; display: flex; align-items: center; gap: 12px; font-family: 'Montserrat', sans-serif; }
+        .logo i { color: var(--primary); }
+        .user-menu { display: flex; align-items: center; gap: 20px; font-size: 14px; color: #ccc; }
+        .user-name { color: white; font-weight: 600; }
+
+        .main-layout { display: flex; flex: 1; overflow: hidden; position: relative; }
+        .sidebar { width: 340px; background: white; border-right: 1px solid #e0e0e0; display: flex; flex-direction: column; z-index: 10; transition: all 0.3s ease; }
+        .sidebar.collapsed { width: 0; overflow: hidden; border: none; }
+
+        .sidebar-search { padding: 20px; background: #f8f9fa; border-bottom: 1px solid #eee; }
+        .filter-options { display: flex; gap: 15px; margin-bottom: 10px; font-size: 12px; color: #555; font-weight: 600; }
+        .filter-options label { cursor: pointer; display: flex; align-items: center; gap: 5px; }
+        
+        .search-wrapper { position: relative; width: 100%; }
+        .search-input { width: 100%; padding: 12px 35px 12px 40px; border: 1px solid #ddd; border-radius: 8px; box-sizing: border-box; background: white url('https://api.iconify.design/mdi/magnify.svg') no-repeat 10px center / 20px; }
+        .clear-search { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); cursor: pointer; color: #999; display: none; }
+        .clear-search:hover { color: #dc3545; }
+        
+        .search-select { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 8px; background: white; }
+
+        .list-container { flex: 1; overflow-y: auto; padding: 0; margin: 0; list-style: none; }
+        .list-item { padding: 15px 20px; border-bottom: 1px solid #f0f0f0; cursor: pointer; display: flex; justify-content: space-between; align-items: center; transition: 0.2s; }
+        .list-item:hover { background-color: #f0fdf4; border-left: 4px solid var(--primary); padding-left: 16px; }
+        .item-title { font-weight: 600; color: #333; font-size: 14px; }
+        .item-meta { font-size: 12px; color: #666; display: flex; align-items: center; gap: 5px; }
+        .status-badge { font-size: 9px; padding: 2px 6px; border-radius: 4px; font-weight: 700; text-transform: uppercase; margin-left: 5px;}
+        .bg-active { background-color: #d1e7dd; color: #0f5132; } .bg-inactive { background-color: #f8d7da; color: #842029; }
+
+        /* MAPA */
+        .map-container { flex: 1; position: relative; }
+        #mapa { width: 100%; height: 100%; z-index: 1; outline: none; }
+        
+        #sidebar-toggle { position: absolute; top: 20px; left: 20px; z-index: 1001; background: white; border: none; border-radius: 4px; padding: 8px 12px; box-shadow: 0 2px 5px rgba(0,0,0,0.2); cursor: pointer; font-size: 1.2rem; color: #333; }
+        #sidebar-toggle:hover { background: #f0f0f0; }
+
+        .map-tools { position: absolute; top: 20px; left: 80px; right: 20px; z-index: 999; display: flex; gap: 10px; pointer-events: none; flex-wrap: wrap; transition: left 0.3s; }
+        .sidebar-collapsed + .map-container .map-tools { left: 80px; } 
+
+        .tool-card { background: white; padding: 8px 12px; border-radius: 8px; pointer-events: auto; box-shadow: 0 4px 15px rgba(0,0,0,0.15); display: flex; align-items: center; gap: 10px; }
+        
+        .compass { 
+            position: absolute; top: 80px; right: 20px; z-index: 999; 
+            background: white; border-radius: 50%; width: 50px; height: 50px; 
+            box-shadow: 0 0 15px rgba(0,0,0,0.4); display: flex; justify-content: center; align-items: center; 
+            pointer-events: none; border: 2px solid rgba(0,0,0,0.1);
+        }
+
+        /* BOTONES */
+        button { cursor: pointer; border: none; border-radius: 6px; padding: 8px 15px; font-weight: 500; transition: 0.2s; font-size: 13px; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+        .btn-primary { background: var(--primary); color: white; } 
+        .btn-success { background: #198754; color: white; } 
+        .btn-danger { background: #dc3545; color: white; } 
+        .btn-warning { background: #ffc107; color: #333; } 
+        .btn-purple { background: #6f42c1; color: white; } 
+        .btn-orange { background: #fd7e14; color: white; } 
+        .btn-icon { background: transparent; color: #888; font-size: 16px; padding: 5px; border-radius: 50%; } .btn-icon:hover { color: #dc3545; background: #fff5f5; }
+
+        /* EXTRAS */
+        .incident-list { margin-top: 10px; border-top: 1px solid #eee; padding-top: 8px; max-height: 100px; overflow-y: auto; }
+        .incident-item { background: #fff3cd; color: #856404; padding: 6px; border-radius: 4px; margin-bottom: 4px; font-size: 11px; display: flex; justify-content: space-between; align-items: center; }
+        .btn-resolve { background: #28a745; color: white; border: none; padding: 3px 8px; font-size: 10px; border-radius: 4px; cursor: pointer; }
+        .edit-popup { width: 280px; font-family: 'Roboto', sans-serif; font-size: 13px; }
+        .edit-popup input, .edit-popup select { width: 100%; padding: 6px; margin: 5px 0; border: 1px solid #ddd; border-radius: 4px; box-sizing: border-box; }
+        .swal2-container { z-index: 99999 !important; }
+    </style>
+</head>
+<body>
+
+    <div id="landing-page" class="fade-up">
+        <h1 class="hero-title fade-up delay-1">SISTEMA PARCELARIO</h1>
+        <p class="hero-subtitle fade-up delay-2">Plataforma integral para la gestión geoespacial, monitoreo de cultivos y control de incidencias.</p>
+        
+        <div class="features-grid fade-up delay-2">
+            <div class="feature-card"><div class="feature-icon"><i class="fas fa-satellite"></i></div><div class="feature-text">Mapeo Satelital</div></div>
+            <div class="feature-card"><div class="feature-icon"><i class="fas fa-leaf"></i></div><div class="feature-text">Gestión de Agave</div></div>
+            <div class="feature-card"><div class="feature-icon"><i class="fas fa-shield-alt"></i></div><div class="feature-text">Control de Riesgos</div></div>
+        </div>
+
+        <button class="btn-enter fade-up delay-3" onclick="showLoginModal()">Acceder al Sistema <i class="fas fa-arrow-right" style="font-size:0.8em; margin-left:10px;"></i></button>
+        <div class="landing-footer fade-up delay-3">Plataforma de Gestión Agrícola - © 2025</div>
+    </div>
+
+    <div id="intro-screen">
+        <button class="btn-dashboard-logout" onclick="handleLogout()"><i class="fas fa-sign-out-alt"></i> Cerrar Sesión</button>
+        <div class="info-container fade-up">
+            <h2 class="info-title">Panel de Control</h2>
+            <p class="info-text">Bienvenido al sistema. Resumen del estado actual de parcelas:</p>
+            <div class="stats-grid">
+                <div class="stat-card"><i class="fas fa-map stat-icon"></i><span class="stat-number" id="stat-total">0</span><span class="stat-label">Parcelas</span></div>
+                <div class="stat-card"><i class="fas fa-check-circle stat-icon" style="color:#28a745;"></i><span class="stat-number" id="stat-active">0</span><span class="stat-label">Activas</span></div>
+                <div class="stat-card"><i class="fas fa-exclamation-triangle stat-icon" style="color:#ffc107;"></i><span class="stat-number" id="stat-alerts">0</span><span class="stat-label">Alertas</span></div>
+            </div>
+            <button class="btn-go-map" onclick="goToMap()">Ir a los Mapas <i class="fas fa-arrow-right" style="margin-left:10px;"></i></button>
+        </div>
+    </div>
+
+    <div id="login-overlay">
+        <div class="login-card">
+            <div id="login-form">
+                <h2><i class="fas fa-user-circle"></i> Acceso</h2>
+                <input type="text" id="login-username" placeholder="Usuario">
+                <div class="password-container">
+                    <input type="password" id="login-password" placeholder="Contraseña">
+                    <i class="fas fa-eye toggle-password" onclick="togglePasswordVisibility('login-password', this)"></i>
+                </div>
+                <button class="btn-login-action" onclick="handleLogin()">Iniciar Sesión</button>
+                <div style="min-height: 20px; margin-top: 10px;"><p id="login-error" style="color:#ff6b6b; font-size:13px; margin: 0;"></p></div>
+                <a href="#" onclick="toggleForms()" class="login-link">Crear cuenta nueva</a>
+                <a href="#" onclick="closeLoginModal()" class="login-link" style="color:#666; margin-top:20px;">Cancelar</a>
+            </div>
+            <div id="register-form" style="display:none;">
+                <h2>Registro</h2>
+                <input type="text" id="reg-username" placeholder="Nuevo Usuario">
+                <div class="password-container">
+                    <input type="password" id="reg-password" placeholder="Contraseña">
+                    <i class="fas fa-eye toggle-password" onclick="togglePasswordVisibility('reg-password', this)"></i>
+                </div>
+                <button class="btn-login-action" onclick="handleRegister()">Registrarme</button>
+                <div style="min-height: 20px; margin-top: 10px;"><p id="register-error" style="color:#ff6b6b; font-size:13px; margin: 0;"></p></div>
+                <a href="#" onclick="toggleForms()" class="login-link">Volver al Login</a>
+            </div>
+        </div>
+    </div>
+
+    <div id="app-content" class="app-container">
+        <div class="header">
+            <div class="logo"><i class="fas fa-globe-americas"></i> SISTEMA GIS</div>
+            <div class="user-menu">
+                <span>Hola, <span id="user-display" class="user-name">Usuario</span></span>
+                <button class="btn-danger" onclick="handleLogout()" style="padding:6px 12px; font-size:12px;"><i class="fas fa-sign-out-alt"></i> Salir</button>
+            </div>
+        </div>
+
+        <div class="main-layout">
+            <div class="sidebar collapsed" id="sidebar">
+                <div class="sidebar-search">
+                    <div style="margin-bottom:10px; color:#666; font-size:12px; font-weight:bold;">BUSCAR POR:</div>
+                    <div class="filter-options">
+                        <label><input type="radio" name="searchType" value="nombre" checked onclick="updateSearchInput()"> Nombre</label>
+                        <label><input type="radio" name="searchType" value="cultivo" onclick="updateSearchInput()"> Cultivo</label>
+                        <label><input type="radio" name="searchType" value="coords" onclick="updateSearchInput()"> Coords</label>
+                    </div>
+                    <div id="search-container" class="search-wrapper">
+                        <input type="text" id="search-poly" class="search-input" placeholder="Escribe nombre..." oninput="checkSearchInput(event)">
+                        <i id="clear-btn" class="fas fa-times clear-search" onclick="clearSearch()"></i>
+                    </div>
+                </div>
+                <ul id="parcel-list" class="list-container"></ul>
+            </div>
+
+            <div class="map-container">
+                <button id="sidebar-toggle" onclick="toggleSidebar()" title="Ocultar/Mostrar Menú"><i class="fas fa-bars"></i></button>
+
+                <div class="compass">
+                    <i class="far fa-compass" style="font-size: 30px; color: #333;"></i>
+                    <span style="position:absolute; top:2px; font-weight:bold; font-size:10px; color:red;">N</span>
+                </div>
+
+                <div class="map-tools">
+                    <div class="tool-card" id="edit-tools" style="display:none; background:#fff3cd; border:1px solid #ffc107;">
+                        <span style="font-weight:bold; color:#856404; font-size:12px;">MODO EDICIÓN</span>
+                        <button class="btn-primary" onclick="finishEdit(true)">💾 Guardar</button>
+                        <button class="btn-danger" onclick="finishEdit(false)">❌ Cancelar</button>
+                    </div>
+
+                    <div class="tool-card" id="main-tools">
+                        <button id="btn-new-parcel" class="btn-success" onclick="startDrawing()"><i class="fas fa-plus"></i> Nueva Parcela</button>
+                        <button id="btn-filter-area" class="btn-purple" onclick="enableSpatialFilter()"><i class="fas fa-vector-square"></i> Filtrar</button>
+                        <button class="btn-warning" onclick="resetFilters()" title="Recargar Mapa"><i class="fas fa-sync-alt"></i> Ver Todo</button>
+                    </div>
+                </div>
+
+                <div id="mapa" tabindex="0"></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.js"></script>
+    <script src="https://unpkg.com/leaflet-omnivore@0.3.4/leaflet-omnivore.min.js"></script>
+    <script src="https://unpkg.com/@turf/turf@6/turf.min.js"></script>
+
+    <script>
+        // --- AQUÍ ESTÁ EL CAMBIO IMPORTANTE ---
+        const API_URL = 'https://qgis-server-projects.onrender.com/api/';
+        // -------------------------------------
+        
+        var map, drawControl, drawnItems;
+        var dbPolygons = []; var dbIncidencias = [];
+        var isFilterMode = false; var filterLayer = null; var currentDrawer = null; var filterDrawer = null;
+        var initialView = { center: [16.8642, -96.3867], zoom: 16 };
+        var activeEditLayer = null;
+
+        function togglePasswordVisibility(inputId, icon) {
+            const input = document.getElementById(inputId);
+            if (input.type === "password") { input.type = "text"; icon.classList.remove("fa-eye"); icon.classList.add("fa-eye-slash"); } 
+            else { input.type = "password"; icon.classList.remove("fa-eye-slash"); icon.classList.add("fa-eye"); }
+        }
+
+        // --- AUTH ---
+        function showLoginModal() { document.getElementById('login-overlay').style.display = 'flex'; }
+        function closeLoginModal() { document.getElementById('login-overlay').style.display = 'none'; }
+        function toggleForms() {
+            var l = document.getElementById('login-form'), r = document.getElementById('register-form');
+            if(l.style.display==='none'){l.style.display='block';r.style.display='none'} else {l.style.display='none';r.style.display='block'}
+        }
+
+        async function handleLogin() {
+            let u = document.getElementById('login-username').value, p = document.getElementById('login-password').value;
+            try {
+                let res = await fetch(API_URL+'login', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:u,password:p})});
+                let data = await res.json();
+                if(res.ok) { 
+                    localStorage.setItem('token',data.token); localStorage.setItem('user',data.username); 
+                    document.getElementById('login-overlay').style.display = 'none';
+                    document.getElementById('landing-page').style.display = 'none';
+                    document.getElementById('intro-screen').style.display = 'flex';
+                    loadData(true); 
+                }
+                else { document.getElementById('login-error').textContent = data.message; }
+            } catch(e) { document.getElementById('login-error').textContent = "Error de conexión"; }
+        }
+
+        function goToMap() {
+            document.getElementById('intro-screen').style.display = 'none';
+            document.getElementById('app-content').style.display = 'flex';
+            document.getElementById('user-display').textContent = localStorage.getItem('user');
+            if(!map) initMap();
+            setTimeout(() => { map.invalidateSize(); }, 300);
+        }
+
+        function checkAuth() {
+            if(localStorage.getItem('token')) {
+                document.getElementById('landing-page').style.display='none';
+                document.getElementById('intro-screen').style.display='flex';
+                loadData(true);
+            }
+        }
+
+        // --- MAPA ---
+        function initMap() {
+            map = L.map('mapa', { zoomControl: false }).setView(initialView.center, initialView.zoom);
+            L.control.zoom({ position: 'topright' }).addTo(map);
+
+            var googleSat = L.tileLayer('https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}', { attribution: 'Google' }).addTo(map);
+
+            drawnItems = new L.FeatureGroup().addTo(map);
+            drawControl = new L.Control.Draw({ edit: { featureGroup: drawnItems }, draw: { polygon: {shapeOptions:{color:'#3388ff'}}, rectangle:false, circle:false, marker:false, polyline:false, circlemarker:false } });
+
+            map.on(L.Draw.Event.CREATED, async function (e) {
+                var layer = e.layer;
+                if (isFilterMode) {
+                    if(filterLayer) map.removeLayer(filterLayer);
+                    filterLayer = layer; map.addLayer(filterLayer);
+                    filterLayer.setStyle({color:'#6f42c1', dashArray:'5, 5', fillOpacity:0.1});
+                    performSpatialSearch(filterLayer); resetFilterButton(); Swal.close(); 
+                    return;
+                }
+                
+                drawnItems.addLayer(layer);
+                var wkt = layerToWKT(layer);
+                resetDrawButton();
+                Swal.close(); 
+
+                if(wkt) {
+                    map.closePopup(); 
+                    const { value: formValues } = await Swal.fire({
+                        title: 'Nueva Parcela',
+                        html: '<input id="swal-1" class="swal2-input" placeholder="Nombre"><select id="swal-2" class="swal2-input"><option value="Maguey">Maguey</option><option value="Caña">Caña</option><option value="Trigo">Trigo</option><option value="Maíz">Maíz</option><option value="Otro">Otro</option></select><div style="margin-top:10px;"><input type="checkbox" id="swal-3" checked> <label>Activa</label></div>',
+                        focusConfirm: false, showCancelButton: true,
+                        preConfirm: () => { return [document.getElementById('swal-1').value, document.getElementById('swal-2').value, document.getElementById('swal-3').checked] },
+                        didOpen: () => { document.getElementById('swal-1').addEventListener('keypress', (e) => { if(e.key === 'Enter') Swal.clickConfirm(); }); }
+                    });
+
+                    if (formValues && formValues[0]) {
+                        let descData = JSON.stringify({ tipo: formValues[1], estado: formValues[2] ? 'Activo' : 'Inactivo' });
+                        let token = localStorage.getItem('token');
+                        let res = await fetch(API_URL + 'terrenos', { method:'POST', headers: {'X-Access-Token':token, 'Content-Type':'application/json'}, body: JSON.stringify({nombre:formValues[0], descripcion: descData, wkt_polygon:wkt}) });
+                        if(res.ok) { Swal.fire('Guardado', '', 'success'); drawnItems.removeLayer(layer); loadData(); } 
+                        else { Swal.fire('Error', 'No se pudo guardar', 'error'); drawnItems.removeLayer(layer); }
+                    } else { drawnItems.removeLayer(layer); }
+                }
+            });
+
+            loadData();
+        }
+
+        // --- GESTION DE BUSQUEDA ---
+        function updateSearchInput() {
+            let type = document.querySelector('input[name="searchType"]:checked').value;
+            let container = document.getElementById('search-container');
+            if(type === 'cultivo') {
+                container.innerHTML = `<select id="search-poly" class="search-select" onchange="filterListByName()"><option value="">-- Selecciona Cultivo --</option><option value="maguey">Maguey</option><option value="caña">Caña</option><option value="trigo">Trigo</option><option value="maíz">Maíz</option><option value="otro">Otro</option></select>`;
+            } else if (type === 'coords') {
+                container.innerHTML = `<input type="text" id="search-poly" class="search-input" placeholder="Ej: 16.8642, -96.3867" onkeypress="if(event.key==='Enter') searchPlace()"><i id="clear-btn" class="fas fa-times clear-search" onclick="clearSearch()"></i>`;
+            } else {
+                container.innerHTML = `<input type="text" id="search-poly" class="search-input" placeholder="Escribe nombre..." oninput="checkSearchInput(event)"><i id="clear-btn" class="fas fa-times clear-search" onclick="clearSearch()"></i>`;
+            }
+        }
+
+        function checkSearchInput(e) {
+            let val = document.getElementById('search-poly').value;
+            document.getElementById('clear-btn').style.display = val.length > 0 ? 'block' : 'none';
+            filterListByName();
+        }
+
+        function clearSearch() {
+            let input = document.getElementById('search-poly');
+            if(input) input.value = '';
+            document.getElementById('clear-btn').style.display = 'none';
+            document.getElementById('parcel-list').innerHTML = '<li style="padding:20px;text-align:center;color:#999;font-size:12px;">Usa el buscador para ver resultados</li>';
+            
+            // Si hay un filtro activo, resetear todo
+            resetFilters();
+        }
+
+        function toggleSidebar(forceOpen = null) {
+            const sidebar = document.getElementById('sidebar');
+            if (forceOpen === true) sidebar.classList.remove('collapsed');
+            else if (forceOpen === false) sidebar.classList.add('collapsed');
+            else sidebar.classList.toggle('collapsed');
+            setTimeout(() => { map.invalidateSize(); }, 300);
+        }
+
+        async function loadData(statsOnly = false) {
+            let token = localStorage.getItem('token');
+            try {
+                let resInc = await fetch(API_URL + 'incidencias', { headers: {'X-Access-Token':token} });
+                if(resInc.ok) {
+                    let dataInc = await resInc.json();
+                    dbIncidencias = dataInc.incidencias || [];
+                } else { dbIncidencias = []; }
+            } catch(e) { dbIncidencias = []; }
+
+            let res = await fetch(API_URL + 'terrenos', { headers: {'X-Access-Token':token} });
+            let data = await res.json();
+
+            if(data.terrenos) {
+                document.getElementById('stat-total').innerText = data.terrenos.length;
+                let activeCount = data.terrenos.filter(t => t.descripcion && t.descripcion.includes('"Activo"')).length;
+                document.getElementById('stat-active').innerText = activeCount;
+                document.getElementById('stat-alerts').innerText = dbIncidencias.length;
+            }
+
+            if(statsOnly || !map) return;
+
+            map.eachLayer(l => { if(l.isDBLayer) map.removeLayer(l); });
+            dbPolygons = [];
+
+            if(res.ok && data.terrenos) {
+                data.terrenos.forEach(t => {
+                    if(t.wkt) {
+                        var layer = omnivore.wkt.parse(t.wkt);
+                        // --- INICIO DE LA MODIFICACIÓN ---
+                        let rawMeta = {};
+                        try { if(t.descripcion) rawMeta = JSON.parse(t.descripcion); } catch(e) {}
+                        
+                        // Aquí unificamos: Si existe 'cultivo' lo usa, si no, usa 'tipo', si no 'Otro'
+                        let meta = { 
+                            tipo: rawMeta.cultivo || rawMeta.tipo || 'Otro', 
+                            estado: rawMeta.estado || 'Activo' 
+                        };
+                        // --- FIN DE LA MODIFICACIÓN ---
+                        let color = '#3388ff';
+                        if (meta.estado === 'Inactivo') color = '#ff0000';
+                        else if (meta.tipo === 'Maguey') color = '#2e7d32'; 
+                        else if (meta.tipo === 'Caña') color = '#9c27b0';   
+                        else if (meta.tipo === 'Trigo') color = '#ffc107';  
+                        else if (meta.tipo === 'Maíz') color = '#fd7e14';   
+
+                        let myIncidents = dbIncidencias.filter(inc => inc.terreno_id_fk === t.id);
+                        let hasIncidents = myIncidents.length > 0;
+                        let borderCol = hasIncidents ? 'red' : 'white';
+                        let borderW = hasIncidents ? 4 : 2;
+
+                        layer.eachLayer(l => {
+                            l.isDBLayer = true; l.dbID = t.id; l.dbName = t.nombre; l.dbMeta = meta;
+                            l.setStyle({ color: borderCol, weight: borderW, fillColor: color, fillOpacity: 0.4 });
+                            var area = getAreaDisplay(l);
+                            var perim = getPerimeterDisplay(l);
+                            var statusDot = meta.estado === 'Activo' ? '🟢' : '🔴';
+
+                            let incidentsHTML = '';
+                            if(hasIncidents) {
+                                incidentsHTML = '<div class="incident-list"><b>⚠️ Problemas:</b>';
+                                myIncidents.forEach(inc => {
+                                    incidentsHTML += `
+                                        <div class="incident-item">
+                                            <span>${inc.titulo}</span>
+                                            <button class="btn-resolve" onclick="resolveIncident(${inc.id})">✅ Resolver</button>
+                                        </div>`;
+                                });
+                                incidentsHTML += '</div>';
+                            }
+
+                            var popupHTML = `
+                                <div class="edit-popup">
+                                    <div style="font-weight:bold; border-bottom:1px solid #eee; margin-bottom:5px;">${t.nombre}</div>
+                                    <div style="font-size:11px; margin-bottom:5px;"><b>${statusDot} ${meta.estado}</b> | ${meta.tipo}</div>
+                                    <div style="font-size:11px; color:#555; margin-bottom:8px;">
+                                        <i class="fas fa-ruler-combined"></i> Área: <b>${area}</b><br>
+                                        <i class="fas fa-ruler"></i> Perímetro: <b>${perim}</b>
+                                    </div>
+                                    <label class="edit-label">Nombre:</label><input type="text" id="name-${t.id}" value="${t.nombre}">
+                                    <label class="edit-label">Cultivo / Estado:</label>
+                                    <select id="type-${t.id}" style="width:48%"><option value="Maguey" ${meta.tipo==='Maguey'?'selected':''}>Maguey</option><option value="Caña" ${meta.tipo==='Caña'?'selected':''}>Caña</option><option value="Trigo" ${meta.tipo==='Trigo'?'selected':''}>Trigo</option><option value="Maíz" ${meta.tipo==='Maíz'?'selected':''}>Maíz</option><option value="Otro" ${meta.tipo==='Otro'?'selected':''}>Otro</option></select>
+                                    <select id="status-${t.id}" style="width:48%"><option value="Activo" ${meta.estado==='Activo'?'selected':''}>Activo</option><option value="Inactivo" ${meta.estado==='Inactivo'?'selected':''}>Inactivo</option></select>
+                                    <div style="display:flex; gap:5px; margin-top:10px;">
+                                        <button class="btn-primary" onclick="saveData(${t.id})">💾 Guardar</button>
+                                        <button class="btn-warning" onclick="startEdit(${t.id})">✏️ Editar</button>
+                                        <button class="btn-danger" onclick="deleteTerreno(${t.id})">🗑️ Borrar</button>
+                                    </div>
+                                    <button class="btn-orange" style="width:100%; margin-top:5px;" onclick="reportIssue(${t.id})">⚠️ Reportar</button>
+                                    ${incidentsHTML}
+                                </div>`;
+                            l.bindPopup(popupHTML);
+                            
+                            l.on('click', function(e) {
+                                map.fitBounds(l.getBounds(), { paddingTopLeft: [0, 150], maxZoom: 17 });
+                            });
+
+                            l.addTo(map);
+                            dbPolygons.push({id: t.id, name: t.nombre, layer: l, area: area, meta: meta, hasInc: hasIncidents});
+                        });
+                    }
+                });
+                document.getElementById('parcel-list').innerHTML = '<li style="padding:20px;text-align:center;color:#999;font-size:12px;">Usa el buscador para ver resultados</li>';
+            }
+        }
+
+        async function resolveIncident(incId) {
+            const result = await Swal.fire({ title: '¿Resolver Problema?', text: "¿Confirmar solución?", icon: 'question', showCancelButton: true, confirmButtonColor: '#28a745', confirmButtonText: 'Sí, resolver' });
+            if (result.isConfirmed) {
+                let token = localStorage.getItem('token');
+                let res = await fetch(API_URL + 'incidencias/' + incId, { method: 'DELETE', headers: {'X-Access-Token':token} });
+                if(res.ok) { await Swal.fire({title: '¡Resuelto!', icon: 'success', timer: 1500, showConfirmButton: false}); map.closePopup(); loadData(); }
+            }
+        }
+
+        async function reportIssue(id) {
+            map.closePopup();
+            const { value: formValues } = await Swal.fire({
+                title: '⚠️ Reportar Incidencia',
+                html: '<select id="inc-type" class="swal2-input"><option value="1">Plaga</option><option value="2">Sequía</option><option value="3">Invasión</option><option value="4">Infraestructura</option><option value="5">Otro</option></select><input id="inc-title" class="swal2-input" placeholder="Ej: Chapulines...">',
+                focusConfirm: false, showCancelButton: true, confirmButtonText: 'Enviar Reporte', confirmButtonColor: '#fd7e14',
+                preConfirm: () => { return [document.getElementById('inc-title').value, document.getElementById('inc-type').value] },
+                didOpen: () => { document.getElementById('inc-title').addEventListener('keypress', (e) => { if(e.key === 'Enter') Swal.clickConfirm(); }); }
+            });
+            if (formValues) {
+                let titulo = formValues[0] || "Reporte sin detalles";
+                let token = localStorage.getItem('token');
+                let res = await fetch(API_URL + 'incidencias', { method:'POST', headers: {'X-Access-Token':token, 'Content-Type':'application/json'}, body: JSON.stringify({titulo: titulo, tipo_id: formValues[1], terreno_id: id}) });
+                if(res.ok) { Swal.fire('Registrado', 'Problema reportado.', 'success'); loadData(); }
+            }
+        }
+
+       function filterListByName() {
+            let elem = document.getElementById('search-poly');
+            if (!elem) return; // Protección extra por si no existe el input
+
+            let term = elem.value.toLowerCase();
+            let type = document.querySelector('input[name="searchType"]:checked').value;
+            
+            // Mostrar botón de borrar si hay texto
+            let clearBtn = document.getElementById('clear-btn');
+            if (clearBtn) clearBtn.style.display = term.length > 0 ? 'block' : 'none';
+
+            let filtered = [];
+
+            // --- AQUÍ ESTÁ LA MAGIA BLINDADA ---
+            try {
+                if (type === 'cultivo') { 
+                    // 1. BUSQUEDA POR CULTIVO (A Prueba de errores)
+                    filtered = dbPolygons.filter(p => {
+                        // Si la parcela no tiene datos, la saltamos
+                        if (!p.meta) return false;
+                        
+                        // Leemos 'tipo' O 'cultivo'. Usamos String() para asegurar que sea texto
+                        let datoSeguro = String(p.meta.tipo || p.meta.cultivo || 'Otro').toLowerCase();
+                        
+                        return datoSeguro.includes(term);
+                    });
+                } else {
+                    // 2. BUSQUEDA POR NOMBRE
+                    filtered = dbPolygons.filter(p => {
+                        let nombreSeguro = String(p.name || '').toLowerCase();
+                        return nombreSeguro.includes(term);
+                    });
+                }
+            } catch (error) {
+                console.error("Error en el buscador:", error);
+            }
+            // -----------------------------------
+
+            const container = document.getElementById('parcel-list'); 
+            container.innerHTML = '';
+            
+            // Si no hay resultados o el buscador está vacío en modo nombre
+            if(filtered.length === 0) { 
+                container.innerHTML = '<li style="padding:15px;text-align:center;color:#999">No se encontraron resultados</li>'; 
+                return; 
+            }
+            
+            // DIBUJAR LA LISTA
+            filtered.forEach(item => {
+                // Preparamos los datos para mostrar
+                let meta = item.meta || { tipo: 'Desconocido', estado: 'Activo' };
+                let tipoMostrar = meta.tipo || meta.cultivo || 'Sin cultivo';
+                
+                let statusClass = meta.estado === 'Activo' ? 'bg-active' : 'bg-inactive';
+                let alertIcon = item.hasInc ? '<i class="fas fa-exclamation-triangle" style="color:red; margin-left:5px;"></i>' : '';
+                
+                let li = document.createElement('li'); 
+                li.className = 'list-item';
+                li.innerHTML = `
+                    <div>
+                        <span class="item-title">${item.name} ${alertIcon}</span>
+                        <span class="item-meta">${tipoMostrar}</span>
+                    </div>
+                    <button class="btn-icon"><i class="fas fa-eye"></i></button>
+                `;
+                
+                // Al hacer clic, llevamos el mapa a la parcela
+                li.onclick = () => { 
+                    if (item.layer && item.layer.getBounds) {
+                        map.fitBounds(item.layer.getBounds(), { paddingTopLeft: [0, 150], maxZoom: 17 }); 
+                        item.layer.openPopup(); 
+                    }
+                };
+                container.appendChild(li);
+            });
+        }
+        // --- ESTA ES LA NUEVA (PÉGALA AQUÍ) ---
+        window.saveData = async function(id) {
+            try {
+                // 1. OBTENER LOS INPUTS CON SEGURIDAD
+                let nameInput = document.getElementById('name-'+id);
+                let typeInput = document.getElementById('type-'+id);
+                let statusInput = document.getElementById('status-'+id);
+
+                if (!nameInput || !typeInput || !statusInput) {
+                    Swal.fire('Error', 'No se encontraron los datos. Cierra y vuelve a abrir.', 'error');
+                    return;
+                }
+
+                // 2. PREPARAR LA DESCRIPCIÓN (DOBLE GUARDADO)
+                // Guardamos "tipo" Y "cultivo" para que el buscador nunca falle
+                let descripcionObj = { 
+                    tipo: typeInput.value, 
+                    cultivo: typeInput.value,
+                    estado: statusInput.value 
+                };
+
+                // 3. ENVIAR AL SERVIDOR
+                let token = localStorage.getItem('token');
+                
+                let bodyData = {
+                    nombre: nameInput.value,
+                    descripcion: JSON.stringify(descripcionObj) 
+                };
+
+                let res = await fetch(API_URL + 'terrenos/' + id, { 
+                    method: 'PUT', 
+                    headers: {
+                        'X-Access-Token': token, 
+                        'Content-Type': 'application/json'
+                    }, 
+                    body: JSON.stringify(bodyData) 
+                });
+
+                // 4. RESULTADO
+                if (res.ok) {
+                    Swal.fire({
+                        title: '¡Actualizado!',
+                        text: 'Parcela modificada correctamente.',
+                        icon: 'success',
+                        timer: 1500,
+                        showConfirmButton: false
+                    });
+                    map.closePopup(); 
+                    loadData(); // Recargar para ver cambios de color
+                } else {
+                    let errorData = await res.json();
+                    Swal.fire('Error', errorData.message || 'No se pudo guardar', 'error');
+                }
+            } catch (e) {
+                console.error(e);
+                Swal.fire('Error de Conexión', 'Revisa tu internet', 'error');
+            }
+        };
+
+        function startDrawing() {
+            toggleSidebar(false); 
+            map.closePopup(); // CERRAR POPUPS
+            document.getElementById('mapa').focus();
+            if(isFilterMode) resetFilterButton();
+            if (currentDrawer && currentDrawer._enabled) { 
+                currentDrawer.disable(); resetDrawButton(); Swal.close();
+            } else { 
+                currentDrawer = new L.Draw.Polygon(map, drawControl.options.polygon); currentDrawer.enable(); 
+                document.getElementById('btn-new-parcel').innerHTML = '<i class="fas fa-times"></i> Cancelar Dibujo'; 
+                document.getElementById('btn-new-parcel').className = 'btn-danger'; 
+                Swal.fire({ toast:true, position:'top', icon:'info', title:'Modo Dibujo', text: '1. Clic para agregar vértices.\n2. Clic en el primer punto para CERRAR y terminar.' }); 
+            }
+        }
+        function resetDrawButton() { 
+            const btn = document.getElementById('btn-new-parcel'); 
+            if(btn) { btn.innerHTML = '<i class="fas fa-plus"></i> Nueva Parcela'; btn.className = 'btn-success'; currentDrawer = null; } 
+            Swal.close(); 
+        }
+        
+        async function searchPlace() {
+            let query = document.getElementById('search-poly').value.trim();
+            if(!query) return;
+            const match = query.match(/^(-?\d+(\.\d+)?),\s*(-?\d+(\.\d+)?)$/);
+            if (match) { 
+                map.setView([parseFloat(match[1]), parseFloat(match[3])], 18); 
+                L.marker([parseFloat(match[1]), parseFloat(match[3])]).addTo(map).bindPopup("Coords").openPopup(); 
+                return; 
+            }
+        }
+        async function reverseGeocode(coords) { try { let res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${coords.lat}&lon=${coords.lng}`); let data = await res.json(); document.getElementById('address-display').innerHTML = '<i class="fas fa-map-marker-alt"></i> ' + (data.display_name ? data.display_name.split(',')[0] : "Ubicación"); } catch(e) {} }
+        
+        function enableSpatialFilter() { 
+            map.closePopup(); // CERRAR POPUPS
+            if(currentDrawer) resetDrawButton();
+            if(isFilterMode) { resetFilterButton(); }
+            else { 
+                isFilterMode = true; filterDrawer = new L.Draw.Rectangle(map); filterDrawer.enable(); 
+                document.getElementById('btn-filter-area').innerHTML = '<i class="fas fa-times"></i> Cancelar Filtro'; 
+                document.getElementById('btn-filter-area').className = 'btn-danger'; 
+                document.getElementById('mapa').focus(); 
+                // MENSAJE FORZADO
+                setTimeout(() => { Swal.fire({ toast:true, position:'top', icon:'info', title:'Filtro de Área', text: 'Dibuja un rectángulo para filtrar.' }); }, 100);
+            }
+        }
+        function resetFilterButton() { 
+            if(filterDrawer) filterDrawer.disable(); isFilterMode = false; filterDrawer = null; 
+            document.getElementById('btn-filter-area').innerHTML = '<i class="fas fa-vector-square"></i> Filtrar'; 
+            document.getElementById('btn-filter-area').className = 'btn-purple'; 
+            Swal.close();
+        }
+        
+        // RESET TOTAL (VER TODO) - FUNCIÓN CORREGIDA
+       function resetFilters() { 
+            // 1. Limpiar mapa de filtros espaciales (Si existen)
+            if(filterLayer) { 
+                try { map.removeLayer(filterLayer); } catch(e){} 
+                filterLayer = null; 
+            }
+            if(filterDrawer) { 
+                try { filterDrawer.disable(); } catch(e){} 
+                filterDrawer = null; 
+            }
+            
+            // 2. CORRECCIÓN PRINCIPAL: Regresar los botones a "Buscar por Nombre"
+            // Esto evita que se quede el menú desplegable de "Cultivo" atorado
+            let radioNombre = document.querySelector('input[name="searchType"][value="nombre"]');
+            if(radioNombre) radioNombre.checked = true;
+
+            // 3. Forzar la actualización del input (Para que vuelva a ser cuadro de texto)
+            updateSearchInput();
+
+            // 4. Ahora sí, limpiar el input de texto con seguridad
+            let input = document.getElementById('search-poly');
+            if(input) input.value = '';
+            
+            let clearBtn = document.getElementById('clear-btn');
+            if(clearBtn) clearBtn.style.display = 'none';
+
+            // 5. Resetear lista lateral
+            let lista = document.getElementById('parcel-list');
+            if(lista) lista.innerHTML = '<li style="padding:20px;text-align:center;color:#999;font-size:12px;">Usa el buscador para ver resultados</li>';
+            
+            // 6. Resetear botón de filtro espacial
+            let btnFilter = document.getElementById('btn-filter-area');
+            if(btnFilter) {
+                btnFilter.innerHTML = '<i class="fas fa-vector-square"></i> Filtrar';
+                btnFilter.className = 'btn-purple';
+            }
+            isFilterMode = false;
+
+            // 7. Restaurar Mapa y Datos
+            map.closePopup(); 
+            toggleSidebar(false);
+            loadData(false); // Recargar datos originales
+            map.setView(initialView.center, initialView.zoom); 
+            
+            Swal.fire({ toast:true, position:'top-end', icon:'info', title:'Mapa restaurado', timer:1000, showConfirmButton:false });
+        }
+        
+        function performSpatialSearch(sl) { 
+            toggleSidebar(true); 
+            let sG = sl.toGeoJSON(); 
+            let res = dbPolygons.filter(i => turf.booleanIntersects(sG, i.layer.toGeoJSON())); 
+            
+            const container = document.getElementById('parcel-list'); container.innerHTML = '';
+            if(res.length === 0) { container.innerHTML = '<li style="padding:15px;text-align:center;color:#999">No hay parcelas en esta área</li>'; return; }
+            
+            res.forEach(item => {
+                let statusClass = item.meta.estado === 'Activo' ? 'bg-active' : 'bg-inactive';
+                let alertIcon = item.hasInc ? '<i class="fas fa-exclamation-triangle" style="color:red; margin-left:5px;"></i>' : '';
+                let li = document.createElement('li'); li.className = 'list-item';
+                li.innerHTML = `<div><span class="item-title">${item.name} ${alertIcon}</span><span class="item-meta">${item.meta.tipo}</span></div><button class="btn-icon"><i class="fas fa-eye"></i></button>`;
+                li.onclick = () => { map.fitBounds(item.layer.getBounds(), { paddingTopLeft: [0, 150], maxZoom: 17 }); item.layer.openPopup(); };
+                container.appendChild(li);
+            });
+            // Eliminada la línea que causaba error (filter-status)
+        }
+        
+        function layerToWKT(l) { if(l instanceof L.Polygon) { let c = l.getLatLngs()[0].map(p=>`${p.lng.toFixed(6)} ${p.lat.toFixed(6)}`); c.push(c[0]); return `POLYGON((${c.join(', ')}))`; } return null; }
+        
+        window.startEdit = function(id) { 
+            let t = dbPolygons.find(p=>p.id===id).layer; 
+            if(t) { 
+                t.closePopup(); 
+                activeEditLayer = t;
+                activeEditLayer.editing.enable(); 
+                document.getElementById('main-tools').style.display = 'none';
+                document.getElementById('edit-tools').style.display = 'flex';
+                toggleSidebar(false);
+                document.getElementById('mapa').focus();
+                Swal.fire({ toast:true, position:'top', icon:'info', title:'Modo Edición', text:'Arrastra los puntos blancos.' });
+            } 
+        };
+
+        window.finishEdit = async function(save) {
+            Swal.close();
+            if(activeEditLayer) {
+                activeEditLayer.editing.disable();
+                if(save) {
+                    let w = layerToWKT(activeEditLayer); 
+                    let tk = localStorage.getItem('token'); 
+                    await fetch(API_URL+'terrenos/'+activeEditLayer.dbID, {method:'PUT', headers:{'X-Access-Token':tk,'Content-Type':'application/json'}, body:JSON.stringify({wkt_polygon:w})});
+                    Swal.fire('Actualizado', '', 'success');
+                } else {
+                    loadData(); 
+                }
+                activeEditLayer = null;
+                document.getElementById('edit-tools').style.display = 'none';
+                document.getElementById('main-tools').style.display = 'flex';
+            }
+        };
+
+        function getAreaDisplay(l) { 
+            var ll = l.getLatLngs()[0];
+            var a = 0;
+            var R = 6378137; // Radio de la tierra
+            
+            for(var i = 0; i < ll.length; i++) { 
+                var p1 = ll[i];
+                var p2 = ll[(i+1) % ll.length]; 
+                a += (p2.lng * Math.PI / 180 - p1.lng * Math.PI / 180) * (2 + Math.sin(p1.lat * Math.PI / 180) + Math.sin(p2.lat * Math.PI / 180)); 
+            } 
+            a = Math.abs(a * R * R / 2.0); 
+            
+            // AQUÍ ESTÁ EL CAMBIO: Formato "2500 m² (0.25 Has)"
+            var metros = a.toLocaleString('es-MX', {maximumFractionDigits: 2});
+            var hectareas = (a / 10000).toFixed(2);
+            
+            return `<b>${metros} m²</b> <br>(${hectareas} Has)`; 
+        }
+        function getPerimeterDisplay(l) { try { var geoJson = l.toGeoJSON(); var length = turf.length(geoJson, {units: 'kilometers'}); return (length * 1000).toFixed(2) + " m"; } catch(e) { return "0 m"; } }
+
+        async function deleteFromList(e,id) { e.stopPropagation(); window.deleteTerreno(id); }
+        window.deleteTerreno = async function(id) { Swal.fire({ title:'¿Eliminar?', icon:'warning', showCancelButton:true, confirmButtonColor:'#d33' }).then(async (r) => { if(r.isConfirmed) { let t = localStorage.getItem('token'); await fetch(API_URL+'terrenos/'+id, {method:'DELETE', headers:{'X-Access-Token':t}}); loadData(); Swal.fire('Eliminado','','success'); } }) };
+
+        window.onload = checkAuth;
+        async function handleRegister() {
+            let u = document.getElementById('reg-username').value, p = document.getElementById('reg-password').value;
+            try {
+                let res = await fetch(API_URL+'register', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:u,password:p})});
+                let data = await res.json();
+                if(res.ok) { Swal.fire('¡Éxito!', 'Usuario creado.', 'success'); toggleForms(); } 
+                else { document.getElementById('register-error').textContent = data.message; }
+            } catch(e) {}
+        }
+        function handleLogout() { localStorage.clear(); location.reload(); }
+    </script>
+</body>
+</html>
